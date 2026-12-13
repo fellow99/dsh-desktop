@@ -12,8 +12,8 @@ import { fileURLToPath } from 'node:url';
 
 const desktopRoot = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const dshRoot = resolve(desktopRoot, '../deepseek-harness');
-// 补丁按 dsh 版本分目录存放；当前构建基于 dsh dsh-v0.2.2-rc.3。
-const patchDir = resolve(desktopRoot, 'patches/dsh-v0.2.2-rc.3');
+// 补丁按 dsh 版本分目录存放；当前构建基于 dsh dsh-v0.3.0-rc.1。
+const patchDir = resolve(desktopRoot, 'patches/dsh-v0.3.0-rc.1');
 const patchFiles = [
   resolve(patchDir, 'dsh-disable-hmr.patch'),
   resolve(patchDir, 'dsh-disable-native-picker.patch'),
@@ -28,6 +28,7 @@ const patchFiles = [
   // process.execPath（Electron 二进制）重入为 Node；该补丁让 spawnRunnerInvocation 在
   // Electron 环境改用 DSH_SANDBOX_NODE_EXECUTABLE 指向的随包真实 Node（三平台统一）。
   resolve(patchDir, 'dsh-subprocess-electron-node.patch'),
+  resolve(patchDir, 'dsh-loopback-trust.patch'),
 ];
 
 // pnpm/tsdown 在无 TTY 时中止模块重建与依赖检查，故设 CI 使其自动处理
@@ -58,13 +59,21 @@ if (!existsSync(dshRoot)) {
 
 // 0.5 清理 vendor 残留（collect/deploy 历史错误产物，会被 tsdown 的 vendor/* glob 匹配
 //     并导致 build 报 dsh-root entry 失败）。vendor/ 下的真实包都带 package.json，
-//     缺失者即残留空壳（如 vendor/dsh-desktop、vendor/dsh-desktop-hos）。
+//     缺失者即残留空壳（如 vendor/dsh-desktop、vendor/dsh-desktop-hos）。嵌套包组
+//     （如 vendor/im/ 无顶层 package.json，但 im/core 等子目录是真实包）须递归探测，
+//     否则会被误删导致 Typer 解析 cordis-plugin-im-core 失败。
 const vendorDir = resolve(dshRoot, 'vendor');
 if (existsSync(vendorDir)) {
+  /** vendor/<name> 内任一层（自身或一层子目录）存在 package.json 即视为真实包组。 */
+  const looksReal = (dir) =>
+    existsSync(resolve(dir, 'package.json'))
+    || readdirSync(dir, { withFileTypes: true }).some(
+      (entry) => entry.isDirectory() && existsSync(resolve(dir, entry.name, 'package.json')),
+    );
   for (const entry of readdirSync(vendorDir, { withFileTypes: true })) {
     if (!entry.isDirectory()) continue;
     const junk = resolve(vendorDir, entry.name);
-    if (existsSync(resolve(junk, 'package.json')) || existsSync(resolve(junk, 'src'))) continue;
+    if (looksReal(junk)) continue;
     rmSync(junk, { recursive: true, force: true });
     console.log(`[build-dsh] 清理 vendor 残留: vendor/${entry.name}`);
   }

@@ -3,6 +3,7 @@ import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, re
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { inspect } from 'node:util';
+import { randomBytes } from 'node:crypto';
 
 /**
  * dsh Host 宿主：在主进程内 runProfile('desktop') 挂起 dsh Host（含 webserver），
@@ -40,15 +41,6 @@ const DESKTOP_PROFILE_SRC = app.isPackaged
 /** dsh Cordis Context 的最小接口（仅暴露桌面侧订阅事件与鉴权 URL 所需的字段） */
 export interface HostContext {
   webServer: { port: number };
-  /**
-   * 浏览器会话鉴权（dsh v0.1.2-rc.1 起）：Host 对所有 /api 与首页请求强制
-   * 启动令牌鉴权，只有携带本进程 launch token 的根 URL 才能换取签名 cookie。
-   * 渲染进程必须加载 authenticatedUrl 返回的 `/?token=...`，而非裸 `/`。
-   */
-  connection: {
-    /** 把普通根 URL 换成携带本进程 launch token 的鉴权根 URL。 */
-    authenticatedUrl: (baseUrl: string) => string;
-  };
   /** 订阅 host 事件（cordis ctx.on），供托盘/通知用 */
   on(event: string, listener: (...args: unknown[]) => void): void;
 }
@@ -61,11 +53,12 @@ export interface HostHandle {
   /** webserver 实际绑定端口（--port 0 → OS 分配） */
   port: number;
   /**
-   * 同源鉴权加载 URL：`http://127.0.0.1:<port>/?token=<launchToken>`。
-   * 首次加载时 dsh 用该 token 换取签名 cookie 并 303 重定向到干净的 `/`，
-   * 之后同 authority 的渲染进程请求（含 /api 与 WebSocket）即被放行。
+   * 同源加载 URL：`http://127.0.0.1:<port>/`。dsh v0.3.0-rc.1 起 /api 与首页
+   * 强制鉴权，渲染进程凭 dsh-desktop-session cookie（由本进程生成、写入 session）访问。
    */
   url: string;
+  /** dsh-desktop-session cookie 值（`name=value`），主进程加载前写入 session。 */
+  cookie: string;
 }
 
 /**
@@ -183,7 +176,6 @@ interface DshRunProfile {
   }): Promise<{
     ctx: {
       webServer: { port: number };
-      connection: { authenticatedUrl: (baseUrl: string) => string };
       on: HostContext['on'];
     };
     shutdown: { shutdown: (code?: number) => void | Promise<void> };
@@ -308,21 +300,27 @@ function ensureDshMarketMaterialized(): void {
  *  的 client 扫描能解析 dshmarket 的 dsh.client 声明，从而服务 /plugins/dshmarket/client.js。
  *  loader 的 bundle 解析走 install anchor（DSH_ROOT/node_modules），而 client 扫描走 profile 目录，
  *  两条路径不同，故需两处皆可解析。开发/打包均需（打包态 src 为 dsh-dist/node_modules/dshmarket）。 */
-function ensureDshMarketProfileLink(): void {
-  const src = app.isPackaged
-    ? join(process.resourcesPath, 'dsh-dist', 'node_modules', 'dshmarket')
-    : join(DSH_ROOT, 'node_modules', 'dshmarket');
-  if (!existsSync(join(src, 'package.json'))) return;
+function ensureProfileRuntimeLinks(): void {
+  // dshmarket（市场 UI）与 host-authentication-desktop（v0.3.0-rc.1 起 Web 连接
+  // 强制鉴权所需的桌面凭据插件）都是 profile patch 的 insert 行而非 bundle：
+  // loader 从 profiles/node_modules 解析裸名/包名，两者都须链接到那里。
   const home = process.env.DSH_HOME;
   if (!home) return;
-  const dest = join(home, 'profiles', 'node_modules', 'dshmarket');
-  if (existsSync(dest)) return;
-  try {
-    mkdirSync(join(home, 'profiles', 'node_modules'), { recursive: true });
-    symlinkSync(src, dest, 'junction');
-    console.log('[dsh-desktop] 已链接 dshmarket → profiles/node_modules');
-  } catch {
-    // 链接失败降级：client 扫描不到则市场 UI 不注入，不阻塞 Host
+  const packagedSrc = (rel: string): string => join(process.resourcesPath, 'dsh-dist', 'node_modules', rel);
+  const devSrc = (rel: string): string => join(DSH_ROOT, 'node_modules', rel);
+  const srcOf = (rel: string): string => app.isPackaged ? packagedSrc(rel) : devSrc(rel);
+  for (const rel of ['dshmarket', '@deepseek-ai/dsh-host-authentication-desktop']) {
+    const src = srcOf(rel);
+    if (!existsSync(join(src, 'package.json'))) continue;
+    const dest = join(home, 'profiles', 'node_modules', rel);
+    if (existsSync(dest)) continue;
+    try {
+      mkdirSync(join(home, 'profiles', 'node_modules', '@deepseek-ai'), { recursive: true });
+      symlinkSync(src, dest, 'junction');
+      console.log(`[dsh-desktop] 已链接 ${rel} → profiles/node_modules`);
+    } catch {
+      // 链接失败降级：对应能力（市场 UI / 鉴权）不可用但不阻塞 Host
+    }
   }
 }
 
@@ -463,13 +461,24 @@ export async function startHost(): Promise<HostHandle | null> {
   }
   // dshmarket 的 client bundle 由 dsh-client-modules（baseUrl=profile 目录）扫描服务，
   // 需链接到 $DSH_HOME/profiles/node_modules（开发/打包均需）。
-  ensureDshMarketProfileLink();
+  ensureProfileRuntimeLinks();
   // 用户通过市场安装的插件位于 profile 的 node_modules，需 junction 到 dsh 根 node_modules，
   // 否则打包态（pnpm 独立目录树）loader 裸名 import 无法解析、Host 启动失败。
   ensureProfilePluginLinks();
   // dsh 的 HMR 依赖 Node 内部 API（--expose-internals / node-addon-require-builtin），
   // Electron 下不可用，禁用之（生产桌面壳无需用户 patch 热重载）。
   process.env.DSH_DISABLE_HMR = '1';
+
+  // dsh v0.3.0-rc.1：Web 连接强制鉴权（/api auth: required）。本壳挂载
+  // host-authentication-desktop（profile patch 注入），凭据由本进程生成并经
+  // DSH_DESKTOP_SESSION_SECRET 交给插件（与官方 apps/desktop 的 IPC 交付等价）；
+  // 渲染进程加载前由主进程把 dsh-desktop-session cookie 写入 session，同源请求即完成鉴权。
+  // 随机 32 字节 base64url（43 字符，符合插件 /^[A-Za-z0-9_-]{43}$/ 格式）。
+  const sessionSecret = randomBytes(32).toString('base64url');
+  process.env.DSH_DESKTOP_SESSION_SECRET = sessionSecret;
+  // rc.1 的桌面遥测行要求 DSH_CLIENT_VERSION（必填，web-app bundle 的
+  // serviceVersion: !!js process.env.DSH_CLIENT_VERSION）；缺失则配置校验失败。
+  process.env.DSH_CLIENT_VERSION = app.getVersion();
 
   // RunAsNode fuse 关闭后 process.execPath 不能重入为 Node：dsh 的子进程 runner
   // （subprocess-local 的 spawnRunnerInvocation）在 Windows ACL 沙箱与 Linux/macOS 的
@@ -504,16 +513,16 @@ export async function startHost(): Promise<HostHandle | null> {
       args: ['--no-open', '--port', '0'],
     });
     const port = ctx.webServer.port;
-    // dsh v0.1.2-rc.1 起强制启动令牌鉴权：裸 `/` 返回 401
-    // （“dsh web authentication required”）。必须加载携带本进程 launch token
-    // 的根 URL，由 dsh 完成一次 token→cookie 交换后重定向到干净 `/`。
-    const url = ctx.connection.authenticatedUrl(`http://127.0.0.1:${port}/`);
+    // dsh v0.3.0-rc.1 起 /api 与首页强制鉴权：裸 `/` 不再可用，渲染进程凭
+    // dsh-desktop-session cookie（主进程写入 session）访问。
+    const url = `http://127.0.0.1:${port}/`;
     console.log(`[dsh-desktop] host 就绪: ${url}`);
     return {
       ctx,
       shutdown: (code) => shutdown.shutdown(code ?? 0),
       port,
       url,
+      cookie: `dsh-desktop-session=${sessionSecret}`,
     };
   } catch (err) {
     // 完整打印（含 AggregateError 的 errors 数组与 cause 链），便于定位失败插件

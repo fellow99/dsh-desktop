@@ -60,7 +60,7 @@ export interface HostHandle {
    * 强制鉴权，渲染进程凭 dsh-desktop-session cookie（由本进程生成、写入 session）访问。
    */
   url: string;
-  /** dsh-desktop-session cookie 值（`name=value`），主进程加载前写入 session。 */
+  /** dsh-desktop-session cookie 的 secret 值（43 字符），主进程写入 session。 */
   cookie: string;
 }
 
@@ -548,7 +548,7 @@ export async function startHost(): Promise<HostHandle | null> {
       events,
       port: Number(new URL(url).port),
       url,
-      cookie: `dsh-desktop-session=${sessionSecret}`,
+      cookie: sessionSecret,
       shutdown: (code) => new Promise<void>((resolveShutdown) => {
           try {
             child.send({ type: 'shutdown' }, () => {

@@ -54,7 +54,7 @@ if (!gotLock) {
     host = await startHost();
 
     // 就绪后建窗：loadURL(localhost) 或兜底页
-    mainWindow = createMainWindow(host?.url ?? null, host?.cookie);
+    mainWindow = await createMainWindow(host?.url ?? null, host?.cookie);
 
     // 托盘：MVP 独立能力（不依赖 host），始终创建，保证后台驻留与退出通道
     createTray(mainWindow);
@@ -66,9 +66,9 @@ if (!gotLock) {
       }
     }
 
-    app.on('activate', () => {
+    app.on('activate', async () => {
       if (BrowserWindow.getAllWindows().length === 0) {
-        mainWindow = createMainWindow(host?.url ?? null, host?.cookie);
+        mainWindow = await createMainWindow(host?.url ?? null, host?.cookie);
       }
     });
   });

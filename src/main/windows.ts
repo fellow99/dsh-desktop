@@ -50,7 +50,7 @@ function isExternalUrl(rawUrl: string): boolean {
  * 创建主窗口。
  * @param url dsh Host 的 localhost URL；为 null 时加载兜底页（host 未接入）
  */
-export function createMainWindow(url: string | null, cookie?: string): BrowserWindow {
+export async function createMainWindow(url: string | null, cookie?: string): Promise<BrowserWindow> {
   // 窗口图标：开发态取工程根 resources/，打包态取 process.resourcesPath（与 runtime.ts 一致）
   const iconPath = app.isPackaged
     ? path.join(process.resourcesPath, 'icon.png')
@@ -112,11 +112,12 @@ export function createMainWindow(url: string | null, cookie?: string): BrowserWi
   // 在 loadURL 前写入 session，渲染进程的同源请求即携带凭据完成鉴权。
   if (url) {
     if (cookie) {
-      void win.webContents.session.cookies
-        .set({ url, name: 'dsh-desktop-session', value: cookie, path: '/' })
-        .catch((err: unknown) => {
-          console.error('[dsh-desktop] cookie 写入失败:', err)
-        })
+      try {
+        await win.webContents.session.cookies
+          .set({ url, name: 'dsh-desktop-session', value: cookie, path: '/' })
+      } catch (err) {
+        console.error('[dsh-desktop] cookie 写入失败:', err)
+      }
     }
     void win.loadURL(url);
   } else if (MAIN_WINDOW_VITE_DEV_SERVER_URL) {

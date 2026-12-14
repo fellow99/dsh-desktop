@@ -2,7 +2,7 @@
   "name": "dsh-desktop-profile",
   "private": true,
   "dependencies": {
-    "dshmarket": "1.73.7"
+    "dshmarket": "1.88.1"
   },
   "dsh": {
     "profile": {

@@ -47,11 +47,11 @@ jobs:
             https://github.com/deepseek-ai/deepseek-harness.git ../deepseek-harness
 
       # dsh-market（插件市场）同样以 ../dsh-market 同级源码引用：collect-dsh.mjs 会把其
-      # 构建产物物化为 dsh-dist/node_modules/dshmarket，缺失则打包硬失败。tag v1.73.19。
+      # 构建产物物化为 dsh-dist/node_modules/dshmarket，缺失则打包硬失败。tag v1.88.1。
       - name: Checkout dsh-market (sibling)
         shell: bash
         run: |
-          git clone --depth 1 --branch "v1.73.19" \
+          git clone --depth 1 --branch "v1.88.1" \
             https://github.com/dsh-market/dsh-market.git ../dsh-market
 
       - uses: actions/setup-node@v7

@@ -11,7 +11,7 @@
  * （如 cordis-plugin-group、大量 packages 下插件）；② 非 hoisted 的外部依赖（如 zod）。
  */
 import { execSync } from 'node:child_process';
-import { cpSync, existsSync, lstatSync, readFileSync, readdirSync, realpathSync, rmSync } from 'node:fs';
+import { cpSync, copyFileSync, existsSync, lstatSync, readFileSync, readdirSync, realpathSync, rmSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -386,7 +386,22 @@ if (existsSync(profileSrc)) {
   console.log('[collect-dsh] desktop profile 已复制到 dsh-dist/profiles/desktop');
 }
 
+/** 随 dsh-dist 携带 Host 子进程入口（打包态主进程从 resources/dsh-dist 解析）。 */
+function copyHostLauncher() {
+  const src = resolve(desktopRoot, 'scripts', 'host-launcher.mjs');
+  const dest = resolve(distDir, 'host-launcher.mjs');
+  if (!existsSync(src)) {
+    console.warn(`[collect-dsh] host-launcher.mjs 未找到，跳过: ${src}`);
+    return;
+  }
+  copyFileSync(src, dest);
+  console.log('[collect-dsh] host-launcher.mjs 已复制到 dsh-dist');
+}
+
 // 9. 物化 dsh-market（插件市场）到 dsh-dist/node_modules/dshmarket
 collectDshMarket();
+
+// 10. Host 子进程入口随 dsh-dist 携带（主进程打包态从 resources/dsh-dist 解析）
+copyHostLauncher();
 
 console.log(`\n[collect-dsh] 完成: ${distDir}`);

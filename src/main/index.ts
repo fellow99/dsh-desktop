@@ -61,7 +61,9 @@ if (!gotLock) {
 
     // 通知：依赖 host.ctx
     if (host) {
-      setupNotifications(host.ctx);
+      if (host) {
+        setupNotifications({ on: (name: string, listener: (...args: unknown[]) => void) => host!.events.on(name, (...args) => listener(...args)) } as unknown as Parameters<typeof setupNotifications>[0]);
+      }
     }
 
     app.on('activate', () => {

@@ -1,4 +1,6 @@
 import { app } from 'electron';
+import { spawn } from 'node:child_process';
+import { EventEmitter } from 'node:events';
 import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, rmdirSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -47,8 +49,9 @@ export interface HostContext {
 
 /** dsh Host 句柄 */
 export interface HostHandle {
-  ctx: HostContext;
-  /** 优雅关闭：dispose 插件树（ProcessShutdown.shutdown） */
+  /** Host ctx 事件总线（子进程转发的 session/event、agent/error 等） */
+  events: EventEmitter;
+  /** 向 Host 子进程发起优雅关闭（IPC shutdown 消息） */
   shutdown: (code?: number) => Promise<void> | void;
   /** webserver 实际绑定端口（--port 0 → OS 分配） */
   port: number;
@@ -443,15 +446,11 @@ function linkFlatNodeModules(srcNm: string, destRoot: string, skipTop?: Set<stri
  * 返回 HostHandle；dsh 未构建 / 启动失败时返回 null（主进程据此显示兜底页）。
  */
 export async function startHost(): Promise<HostHandle | null> {
-  const entry = findProfileBootEntry();
-  if (!entry) {
-    console.error('[dsh-desktop] dsh 未构建或产物缺失，宿主未启动');
-    return null;
-  }
   // 独立 DSH_HOME：避免污染用户全局 ~/.dsh；profile 与会话数据落在应用 userData
   if (!process.env.DSH_HOME) {
     process.env.DSH_HOME = join(app.getPath('userData'), '.dsh');
   }
+  const dshHome = process.env.DSH_HOME
   ensureDesktopProfile(process.env.DSH_HOME);
   // 开发模式需把 dsh workspace 包链接到根 node_modules（loader 默认 ESM import 解析）；
   // 打包后 dsh-dist 的 node_modules 已由 pnpm deploy 物化为扁平真实文件，无需链接。
@@ -465,68 +464,106 @@ export async function startHost(): Promise<HostHandle | null> {
   // 用户通过市场安装的插件位于 profile 的 node_modules，需 junction 到 dsh 根 node_modules，
   // 否则打包态（pnpm 独立目录树）loader 裸名 import 无法解析、Host 启动失败。
   ensureProfilePluginLinks();
-  // dsh 的 HMR 依赖 Node 内部 API（--expose-internals / node-addon-require-builtin），
-  // Electron 下不可用，禁用之（生产桌面壳无需用户 patch 热重载）。
-  process.env.DSH_DISABLE_HMR = '1';
-
-  // dsh v0.3.0-rc.1：Web 连接强制鉴权（/api auth: required）。本壳挂载
-  // host-authentication-desktop（profile patch 注入），凭据由本进程生成并经
-  // DSH_DESKTOP_SESSION_SECRET 交给插件（与官方 apps/desktop 的 IPC 交付等价）；
-  // 渲染进程加载前由主进程把 dsh-desktop-session cookie 写入 session，同源请求即完成鉴权。
-  // 随机 32 字节 base64url（43 字符，符合插件 /^[A-Za-z0-9_-]{43}$/ 格式）。
+  // ── Host 子进程（参照官方 apps/desktop 的子进程 + IPC 架构） ──────────────
+  // dsh v0.3.0-rc.1 起 Web 连接强制鉴权（/api auth: required）。主进程生成随机
+  // 凭据（43 字符），经私有 IPC（desktop-auth）交付子进程；子进程以内存闭包挂载
+  // host-authentication-desktop（与官方 apps/desktop-host 同构），渲染进程凭
+  // dsh-desktop-session cookie 完成鉴权。
   const sessionSecret = randomBytes(32).toString('base64url');
-  process.env.DSH_DESKTOP_SESSION_SECRET = sessionSecret;
-  // rc.1 的桌面遥测行要求 DSH_CLIENT_VERSION（必填，web-app bundle 的
-  // serviceVersion: !!js process.env.DSH_CLIENT_VERSION）；缺失则配置校验失败。
-  process.env.DSH_CLIENT_VERSION = app.getVersion();
 
-  // RunAsNode fuse 关闭后 process.execPath 不能重入为 Node：dsh 的子进程 runner
-  // （subprocess-local 的 spawnRunnerInvocation）在 Windows ACL 沙箱与 Linux/macOS 的
-  // systemd-scope/PTY 路径上都需要一个真实 Node 来执行 runner entry。统一指向随包便携
-  // Node（与市场通道共用 runtime/ 目录），由配套 dsh 补丁在 Electron 环境读取该变量。
-  if (!process.env.DSH_SANDBOX_NODE_EXECUTABLE) {
-    const nodeBase = join(process.resourcesPath, 'runtime', 'node');
-    const bundledNode = process.platform === 'win32'
-      ? join(nodeBase, 'node.exe')
-      : join(nodeBase, 'bin', 'node');
-    if (existsSync(bundledNode)) {
-      process.env.DSH_SANDBOX_NODE_EXECUTABLE = bundledNode;
-      console.log(`[dsh-desktop] 子进程 runner Node → ${bundledNode}`);
-    }
+  // 子进程 Node：打包态用随包便携 Node；开发态用 Electron 的 Node 模式。
+  const nodeBase = join(process.resourcesPath, 'runtime', 'node');
+  const bundledNode = process.platform === 'win32'
+    ? join(nodeBase, 'node.exe')
+    : join(nodeBase, 'bin', 'node');
+  const nodeBin = app.isPackaged && existsSync(bundledNode) ? bundledNode : process.execPath;
+  // 打包态 launcher 随 dsh-dist 携带；开发态在工程 scripts/。
+  const launcher = app.isPackaged
+    ? join(DSH_ROOT, 'host-launcher.mjs')
+    : resolve(__dirname, '../../scripts/host-launcher.mjs');
+  if (!existsSync(launcher)) {
+    console.error(`[dsh-desktop] host-launcher 未找到: ${launcher}`);
+    return null;
   }
 
-  try {
-    // 动态 import dsh 的 ESM 编译产物（与 dsh CLI bin.js 的方式一致）；
-    // 产物内部的 @deepseek-ai/* workspace 依赖由 Node 从 dsh 的 node_modules 解析。
-    const profileBoot = await import(pathToFileURL(entry).href);
-    const appBoot = await import(pathToFileURL(DSH_APP_BOOT_LIB).href);
-    const runProfile = profileBoot.runProfile as DshRunProfile;
-    const loadLayeredEnv = appBoot.loadLayeredEnv as (binName: string) => unknown;
+  // 子进程环境：HMR 禁用（dsh 的 HMR 依赖 Node 内部 API，Electron 不可用）；
+  // 遥测必填版本；子进程 runner 的真实 Node（Linux/macOS systemd-scope、
+  // Windows ACL 沙箱路径需要，由配套 dsh 补丁读取）。
+  const childEnv: Record<string, string | undefined> = {
+    ...process.env,
+    DSH_DISABLE_HMR: '1',
+    DSH_CLIENT_VERSION: app.getVersion(),
+  };
+  if (existsSync(bundledNode)) childEnv.DSH_SANDBOX_NODE_EXECUTABLE = bundledNode;
+  if (!app.isPackaged) childEnv.ELECTRON_RUN_AS_NODE = '1';
 
-    const { ctx, shutdown } = await runProfile({
-      environment: loadLayeredEnv('dsh'),
-      profile: 'desktop',
-      patchFiles: [],
-      // --no-open：桌面壳自带渲染窗口，禁止 dsh web 再去拉起系统默认浏览器
-      //   （Electron 下 process.execPath 是 electron.exe，那个 spawn 本就会失败）。
-      // --port 0：由 OS 分配空闲端口。
-      args: ['--no-open', '--port', '0'],
-    });
-    const port = ctx.webServer.port;
-    // dsh v0.3.0-rc.1 起 /api 与首页强制鉴权：裸 `/` 不再可用，渲染进程凭
-    // dsh-desktop-session cookie（主进程写入 session）访问。
-    const url = `http://127.0.0.1:${port}/`;
-    console.log(`[dsh-desktop] host 就绪: ${url}`);
+  const events = new EventEmitter()
+  const child = spawn(nodeBin, [launcher, DSH_ROOT, dshHome], {
+    env: childEnv,
+    stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
+    cwd: dshHome,
+  });
+  child.stderr?.setEncoding('utf8')
+  child.stderr?.on('data', (chunk: string) => {
+    console.error(`[host] ${chunk.trimEnd()}`)
+  })
+  child.stdout?.setEncoding('utf8')
+  child.stdout?.on('data', (chunk: string) => {
+    console.log(`[host] ${chunk.trimEnd()}`)
+  })
+
+  // 凭据交付（子进程启动即监听；Host ready 后才消费，这里提前发送占握手）
+  try { child.send({ type: 'desktop-auth', secret: sessionSecret }) } catch { /* 已退出 */ }
+
+  const ready = new Promise<{ url: string }>((resolveReady, rejectReady) => {
+    const onMessage = (message: unknown): void => {
+      if (typeof message !== 'object' || message === null || !('type' in message)) return
+      const type = (message as { type: string }).type
+      if (type === 'ready') {
+        resolveReady({ url: (message as unknown as { url: string }).url })
+        return
+      }
+      if (type === 'fatal') {
+        rejectReady(new Error((message as unknown as { message: string }).message))
+        return
+      }
+      if (type === 'host-event') {
+        // 子进程转发的 ctx 事件 → 本地总线（托盘/通知订阅）
+        const forwarded = message as unknown as { name: string; args: unknown[] }
+        events.emit(forwarded.name, ...forwarded.args)
+        return
+      }
+    }
+    child.on('message', onMessage)
+    child.once('exit', (code) => {
+      child.removeListener('message', onMessage)
+      rejectReady(new Error(`Host 子进程退出（code=${code}）`))
+    })
+  })
+
+  try {
+    const { url } = await ready
+    console.log(`[dsh-desktop] host 就绪: ${url}`)
     return {
-      ctx,
-      shutdown: (code) => shutdown.shutdown(code ?? 0),
-      port,
+      events,
+      port: Number(new URL(url).port),
       url,
       cookie: `dsh-desktop-session=${sessionSecret}`,
-    };
+      shutdown: (code) => new Promise<void>((resolveShutdown) => {
+          try {
+            child.send({ type: 'shutdown' }, () => {
+              child.once('exit', () => resolveShutdown())
+            })
+          } catch {
+            resolveShutdown()
+          }
+          void code
+        }),
+    }
   } catch (err) {
     // 完整打印（含 AggregateError 的 errors 数组与 cause 链），便于定位失败插件
-    console.error('[dsh-desktop] host 启动失败:', inspect(err, { depth: 8, colors: false }));
+    console.error('[dsh-desktop] host 启动失败:', inspect(err, { depth: 8, colors: false }))
+    try { child.kill() } catch { /* 已退出 */ }
     return null;
   }
 }

@@ -6,7 +6,7 @@
  * 前置：dsh 与本工程同级目录（../deepseek-harness），git 仓库。
  */
 import { execSync } from 'node:child_process';
-import { existsSync, readdirSync, rmSync } from 'node:fs';
+import { existsSync, copyFileSync, readdirSync, rmSync } from 'node:fs';
 import { basename, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -28,7 +28,6 @@ const patchFiles = [
   // process.execPath（Electron 二进制）重入为 Node；该补丁让 spawnRunnerInvocation 在
   // Electron 环境改用 DSH_SANDBOX_NODE_EXECUTABLE 指向的随包真实 Node（三平台统一）。
   resolve(patchDir, 'dsh-subprocess-electron-node.patch'),
-  resolve(patchDir, 'dsh-loopback-trust.patch'),
 ];
 
 // pnpm/tsdown 在无 TTY 时中止模块重建与依赖检查，故设 CI 使其自动处理
@@ -124,6 +123,17 @@ if (existsSync(marketRoot)) {
   console.log('\n[build-dsh] dsh-market 构建完成（lib + client）');
 } else {
   console.warn(`\n[build-dsh] dsh-market 未找到，跳过: ${marketRoot}`);
+}
+
+// 5. Host 子进程入口随 dsh-dist 携带（打包态主进程从 resources/dsh-dist 解析；
+//    开发态在工程 scripts/）。
+const launcherSrc = resolve(desktopRoot, 'scripts', 'host-launcher.mjs');
+const launcherDest = resolve(desktopRoot, 'dsh-dist', 'host-launcher.mjs');
+if (existsSync(launcherSrc)) {
+  copyFileSync(launcherSrc, launcherDest);
+  console.log('[build-dsh] 已复制 host-launcher.mjs → dsh-dist');
+} else {
+  console.warn(`[build-dsh] host-launcher.mjs 未找到: ${launcherSrc}`);
 }
 
 console.log('\n[build-dsh] 完成：dsh lib host/client + web dist + dsh-market 已就绪');

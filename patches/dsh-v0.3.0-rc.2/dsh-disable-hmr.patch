@@ -1,0 +1,15 @@
+diff --git a/packages/boot/app-boot/src/profile-context.ts b/packages/boot/app-boot/src/profile-context.ts
+index 32e94426fa..1fe73c5ce2 100644
+--- a/packages/boot/app-boot/src/profile-context.ts
++++ b/packages/boot/app-boot/src/profile-context.ts
+@@ -78,6 +78,10 @@ export function readProfilePatches(binName: string, context: ProfileContext, ini
+     ...(initialProfile?.patches ?? loadOptionalPatches(binName, context.patchPath) ?? []),
+     ...(loadOptionalPatches(binName, join(context.home, PROFILE_PATCH_FILENAME)) ?? []),
+     ...context.overlayPaths.flatMap(path => loadOverlayPatches(binName, path)),
++    // Embedding hosts such as the Electron desktop shell set DSH_DISABLE_HMR:
++    // they cannot expose the Node internal loader that the Hmr constructor
++    // requires, so a detached patch disables the hmr row for this boot.
++    ...(process.env.DSH_DISABLE_HMR === undefined ? [] : [{ id: 'hmr', disabled: true } satisfies PatchOptions]),
+   ])
+   const telemetryPatch = resolveTelemetryPatch(context.telemetryDisabledEnv,
+     composeEntries([patches]).some(row => row.id === TELEMETRY_ROW_ID))

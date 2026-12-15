@@ -72,7 +72,7 @@ Upstream dsh is a **developer preview** and ships breaking changes. This shell p
 Most dsh desktop shells are products. This one is deliberately documented like a specimen, so the working parts can be copied into your own shell:
 
 - `specs/` — as-built specs: host, window, tray, notifications, lifecycle, preload, app entry, desktop profile, plugin market
-- `patches/dsh-v0.3.0-rc.2/` — the seven patches, each with its reason
+- `patches/dsh-v0.3.0-rc.2/` — the six applied patches, each with its reason
 - `AGENTS.md`, `docs/000-产品概念设计.md` — architecture and working conventions
 - `scripts/build-dsh.mjs` · `collect-dsh.mjs` · `fetch-runtime.mjs` — reproducible build, artifact collection, bundled-runtime channel
 

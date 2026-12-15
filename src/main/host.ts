@@ -493,6 +493,9 @@ export async function startHost(): Promise<HostHandle | null> {
     ...process.env,
     DSH_DISABLE_HMR: '1',
     DSH_CLIENT_VERSION: app.getVersion(),
+    // 标记「Electron 壳子进程 Node Host」架构：dsh 据此禁用原生目录 chooser
+    // （子进程无 Electron preload 桥，dsh-disable-native-picker 补丁读取）。
+    DSH_DESKTOP_SHELL: '1',
   };
   if (existsSync(bundledNode)) childEnv.DSH_SANDBOX_NODE_EXECUTABLE = bundledNode;
   if (!app.isPackaged) childEnv.ELECTRON_RUN_AS_NODE = '1';

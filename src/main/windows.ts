@@ -63,8 +63,8 @@ export async function createMainWindow(url: string | null, cookie?: string): Pro
     ...(savedState.x !== undefined && savedState.y !== undefined
       ? { x: savedState.x, y: savedState.y }
       : {}),
-    minWidth: 800,
-    minHeight: 600,
+    minWidth: 400,
+    minHeight: 300,
     show: false,
     icon: iconPath,
     // 常规 Windows 标题栏：原生 frame（含系统 min/max/close），不再自绘无边框窗口

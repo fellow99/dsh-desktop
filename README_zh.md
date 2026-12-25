@@ -14,14 +14,14 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/fellow99/dsh-desktop/releases/latest"><img src="https://img.shields.io/badge/release-0.2.2-4D6BFE" alt="最新版本"></a>
-  <img src="https://img.shields.io/badge/dsh-dsh--v0.2.2--rc.1-7C5CFF" alt="dsh 版本">
+  <a href="https://github.com/fellow99/dsh-desktop/releases/latest"><img src="https://img.shields.io/badge/release-0.3.0-4D6BFE" alt="最新版本"></a>
+  <img src="https://img.shields.io/badge/dsh-dsh--v0.3.0--rc.5-7C5CFF" alt="dsh 版本">
   <img src="https://img.shields.io/badge/Electron-43-47848F" alt="Electron 43">
   <img src="https://img.shields.io/badge/Windows%20%7C%20Linux%20%7C%20macOS-4493F8" alt="平台">
   <img src="https://img.shields.io/badge/license-MIT-2EA44F" alt="MIT">
 </p>
 
-**状态** `0.2.2` —— 三端打包已跑通；托盘、原生通知、原生窗口框、剪贴板图片粘贴、窗口状态记忆、F11 全部到位。**暂无自动更新、无代码签名、不进商店。**
+**状态** `0.3.0` —— 三端打包已跑通；托盘、原生通知、原生窗口框、剪贴板图片粘贴、窗口状态记忆、F11 全部到位。**暂无自动更新、无代码签名、不进商店。**
 
 ## 三个设计取舍
 
@@ -29,7 +29,7 @@
 
 | 取舍 | 含义 |
 |---|---|
-| **上游零改动** | 渲染进程同源加载 `dsh web` 自己的 SPA。只打三个幂等补丁，且都是 Electron 兼容开关（关 HMR、关原生目录选择器、关 onboarding 步骤）——不 fork，不重写界面。 |
+| **上游零改动** | 渲染进程同源加载 `dsh web` 自己的 SPA。只打六个幂等补丁：Electron 兼容开关（关 HMR、关原生目录选择器、关 onboarding 步骤）以及 subprocess/sandbox 的 Electron Node 桥——不 fork，不重写界面。 |
 | **无 CORS、无鉴权、无自定义协议、无 IPC 载体** | dsh Host 跑在 **Electron 主进程内**，它的 webserver 在同一个端口上同时服务 `dist/` 与 `/api`。窗口只是一个指向 `http://127.0.0.1:<port>/` 的浏览器。 |
 | **Linux 是一等公民** | `.deb` 与 `.rpm` 与 Windows 安装器、macOS DMG 一起产出。多数 dsh 桌面壳只做 Windows/macOS。 |
 
@@ -45,7 +45,7 @@
 | F11 全屏切换 | ✅ |
 | 全局快捷键 · 开机自启 · 多窗口 | ⏸ 暂缓 |
 
-原生文件选择沿用 dsh 自带的应用内目录浏览（三个补丁之一），不弹系统对话框。
+原生文件选择沿用 dsh 自带的应用内目录浏览（六个已应用补丁之一），不弹系统对话框。
 
 ## 下载
 
@@ -55,7 +55,7 @@
 | Linux x64 | `.deb` · `.rpm` · ZIP | Debian/Ubuntu 与 Fedora/RHEL |
 | macOS arm64 | `.dmg` · ZIP | **未签名** —— 需在 Gatekeeper 里手动放行 |
 
-**鸿蒙端（2in1 / 平板）有两个 edition，各在独立仓库。**[dsh-desktop-hos](https://github.com/fellow99/dsh-desktop-hos) —— **Electron on HarmonyOS Edition**：同一套外壳架构、同一套零改动 Web UI，把 Electron 运行时换成 Electron-on-HarmonyOS；目前尚无消费级安装包（走 AppGallery 通道）。[dsh-desktop-ark](https://github.com/fellow99/dsh-desktop-ark) —— **HarmonyOS Edition**：保留同一套进程内 Host，但彻底去掉 Electron —— 由系统 ArkWeb 渲染界面、内嵌 Node 运行时（`ohos-node-bridge`）运行 dsh；当前 0.2.2，已在 HarmonyOS 6.1.0.135 (API 24) 真机验证。
+**鸿蒙端（2in1 / 平板）有两个 edition，各在独立仓库。**[dsh-desktop-hos](https://github.com/fellow99/dsh-desktop-hos) —— **Electron on HarmonyOS Edition**：同一套外壳架构、同一套零改动 Web UI，把 Electron 运行时换成 Electron-on-HarmonyOS；目前尚无消费级安装包（走 AppGallery 通道）。[dsh-desktop-ark](https://github.com/fellow99/dsh-desktop-ark) —— **HarmonyOS Edition**：保留同一套进程内 Host，但彻底去掉 Electron —— 由系统 ArkWeb 渲染界面、内嵌 Node 运行时（`ohos-node-bridge`）运行 dsh；当前 0.3.0（已构建；真机验证待做；0.2.1 已在 HarmonyOS 6.1.0.135 / API 24 真机验证）。
 
 以上全部是本地 `npm run make` 的产物：不签名、不公证、不自动更新。如果你在意这几点，就自己构建——见[开发](#开发)。
 
@@ -63,7 +63,7 @@
 
 | 外壳版本 | dsh（上游 tag） | Electron | 平台 | 验证程度 |
 |---|---|---|---|---|
-| `0.2.2` | `dsh-v0.2.2-rc.3` | `43.0.0` | Windows x64 · Linux x64 · macOS arm64 | `npm run make` 已产出制品；运行时经 `npm start` 验证 |
+| `0.3.0` | `dsh-v0.3.0-rc.5` | `43.0.0` | Windows x64 · Linux x64 · macOS arm64 | `npm run package` 已产出制品；Windows x64 功能验证通过 |
 
 上游 dsh 处于 **developer preview**，会有破坏性变更。本外壳一次只钉一个 tag：升级意味着新增 `patches/<新 tag>/` 并改 `scripts/build-dsh.mjs` 里的钉点。
 
@@ -72,9 +72,9 @@
 多数 dsh 桌面壳是产品，这个工程被刻意写成了「标本」，方便你把可用的部分抄进自己的外壳：
 
 - `specs/` —— 已实现规格（host、窗口、托盘、通知、生命周期、preload、应用入口、desktop profile、插件市场）
-- `patches/dsh-v0.2.2-rc.3/` —— 三个补丁，每个都写清了原因
+- `patches/dsh-v0.3.0-rc.5/` —— 六个补丁，每个都写清了原因
 - `AGENTS.md`、`docs/000-产品概念设计.md` —— 架构与工程约定
-- `scripts/build-dsh.mjs` · `collect-dsh.mjs` · `fetch-runtime.mjs` —— 可复现构建、产物收集、内置运行时通道
+- `scripts/build-dsh.mjs` · `collect-dsh.mjs` · `fetch-runtime.mjs` · `stage-cua-windows.mjs` —— 可复现构建、产物收集、内置运行时通道
 
 ## 工作原理
 
@@ -92,7 +92,7 @@ Electron 主进程（Node.js，同时托管 dsh Host）
 ## 技术栈
 
 - **Electron** + **Electron Forge**（脚手架与打包）
-- **deepseek-harness**（`dsh`，与本工程**同级目录**，非 submodule，引用路径 `../deepseek-harness`；消费方式为本地源码引用）—— 当前构建基于 **`dsh-v0.2.2-rc.3`**，其补丁位于 `patches/dsh-v0.2.2-rc.3/`
+- **deepseek-harness**（`dsh`，与本工程**同级目录**，非 submodule，引用路径 `../deepseek-harness`；消费方式为本地源码引用）—— 当前构建基于 **`dsh-v0.3.0-rc.5`**，其补丁位于 `patches/dsh-v0.3.0-rc.5/`
 - **dsh-market**（与本工程**同级目录**，引用路径 `../dsh-market`；内置的可视化插件市场，npm 包名 `dshmarket`）
 - **TypeScript**
 
@@ -112,30 +112,33 @@ Electron 主进程（Node.js，同时托管 dsh Host）
 
 ### 编译过程（含 patches）
 
-dsh 依赖 Node 内部 API（HMR、原生目录对话框），Electron 下不可用，需打三个补丁后构建。
+dsh 依赖 Node 内部 API（HMR、原生目录对话框），Electron 下不可用，需打六个补丁后构建。
 一条命令完成（幂等，`--reverse --check` 检测已应用则跳过）。它同时会构建同级的 `../dsh-market` 插件市场：
 
 ```bash
-npm run build:dsh   # ① git apply patches/ 三个补丁 → ② pnpm install（node_modules 缺失时）→ ③ build:lib:host + build:lib:client + build:web → ④ 构建 ../dsh-market（缺 node_modules 时 npm install + npm run build）
+npm run build:dsh   # ① git apply patches/ 六个补丁 → ② pnpm install（node_modules 缺失时）→ ③ build:lib:host + build:lib:client + build:web → ④ 构建 ../dsh-market（缺 node_modules 时 npm install + npm run build）
 ```
 
 **前置条件——同级源码 checkout。** 本工程以同级目录（非 submodule）方式消费 `deepseek-harness` 与 `dsh-market`，构建前需把二者 clone 到本工程的同级目录：
 
 ```bash
-# dsh：锁定 tag = dsh-v0.2.2-rc.3（同时见 .github/workflows，与 patches/dsh-v0.2.2-rc.3/ 对应）
-git clone --branch dsh-v0.2.2-rc.3 https://github.com/deepseek-ai/deepseek-harness.git ../deepseek-harness
-git clone --branch v1.26.0    https://github.com/dsh-market/dsh-market.git         ../dsh-market
+# dsh：锁定 tag = dsh-v0.3.0-rc.5（同时见 .github/workflows，与 patches/dsh-v0.3.0-rc.5/ 对应）
+git clone --branch dsh-v0.3.0-rc.5 https://github.com/deepseek-ai/deepseek-harness.git ../deepseek-harness
+git clone --branch v1.88.11    https://github.com/dsh-market/dsh-market.git         ../dsh-market
 ```
 
 若缺少 `../dsh-market`，`collect-dsh.mjs` 会硬失败（打包产物需要把它物化为 `dsh-dist/node_modules/dshmarket`）；`build:dsh` 在缺少时仅告警并跳过市场构建。
 
-> **dsh 版本锚定**：本工程基于 deepseek-harness tag **`dsh-v0.2.2-rc.3`** 构建。补丁按 dsh 版本分目录存放（`patches/<dsh-tag>/`），`scripts/build-dsh.mjs` 固定指向 `patches/dsh-v0.2.2-rc.3/` —— 升级到新的 dsh tag 时，需新增对应的 `patches/<新 tag>/` 目录并更新该指向。
+> **dsh 版本锚定**：本工程基于 deepseek-harness tag **`dsh-v0.3.0-rc.5`** 构建。补丁按 dsh 版本分目录存放（`patches/<dsh-tag>/`），`scripts/build-dsh.mjs` 固定指向 `patches/dsh-v0.3.0-rc.5/` —— 升级到新的 dsh tag 时，需新增对应的 `patches/<新 tag>/` 目录并更新该指向。
 
 | 补丁 | 作用 |
 |---|---|
-| `patches/dsh-v0.2.2-rc.3/dsh-disable-hmr.patch` | 给 `runProfile` 加 `DSH_DISABLE_HMR` 开关，跳过 watch-only HMR（HMR 依赖 `--expose-internals`）|
-| `patches/dsh-v0.2.2-rc.3/dsh-disable-native-picker.patch` | 让 directory-picker 在 Electron 下强制用 browse（原生对话框 worker 用 electron.exe 启动失败）|
-| `patches/dsh-v0.2.2-rc.3/dsh-disable-welcome-notice.patch` | 移除客户端两步 `settings.onboarding`（版本化内测声明 + 官方 DeepSeek API Key 引导），首启直接进入应用；同步更新 `apply.client.spec.ts` 以匹配实际注册集 |
+| `patches/dsh-v0.3.0-rc.5/dsh-disable-hmr.patch` | 给 `runProfile` 加 `DSH_DISABLE_HMR` 开关，跳过 watch-only HMR（HMR 依赖 `--expose-internals`）|
+| `patches/dsh-v0.3.0-rc.5/dsh-disable-native-picker.patch` | 让 directory-picker 在 Electron 下强制用 browse（原生对话框 worker 用 electron.exe 启动失败）|
+| `patches/dsh-v0.3.0-rc.5/dsh-disable-welcome-notice.patch` | 移除客户端两步 `settings.onboarding`（版本化内测声明 + 官方 DeepSeek API Key 引导），首启直接进入应用；同步更新 `apply.client.spec.ts` 以匹配实际注册集 |
+| `patches/dsh-v0.3.0-rc.5/dsh-sandbox-electron-node.patch` | Windows ACL 沙箱 runner 使用 `DSH_SANDBOX_NODE_EXECUTABLE`（随包真实 Node）替代 `process.execPath`（打包态 RunAsNode fuse 关闭） |
+| `patches/dsh-v0.3.0-rc.5/dsh-subprocess-electron-fallback.patch` | Electron 下 Windows Job runner 回退到普通 spawn 路径（runner 无法重入 Electron 二进制） |
+| `patches/dsh-v0.3.0-rc.5/dsh-subprocess-electron-node.patch` | Electron 下 `spawnRunnerInvocation` 在所有平台改用 `DSH_SANDBOX_NODE_EXECUTABLE` 指向的随包真实 Node |
 
 > Electron 兼容根因：dsh 的 loader 经 `node-addon-require-builtin` 原生模块获取 Node 内部
 > ESM loader，该模块依赖 Electron V8 缺失的 `GetAlignedPointerFromEmbedderData` 符号而失效；

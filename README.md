@@ -21,7 +21,7 @@
   <img src="https://img.shields.io/badge/license-MIT-2EA44F" alt="MIT">
 </p>
 
-**Status** `0.2.2` — packaging works on all three platforms; tray, native notifications, native window frame, clipboard image paste, window-state persistence and F11 are in. **No auto-update, no code signing, no store distribution yet.**
+**Status** `0.3.0` — packaging works on all three platforms; tray, native notifications, native window frame, clipboard image paste, window-state persistence and F11 are in. **No auto-update, no code signing, no store distribution yet.**
 
 ## Why this shell
 
@@ -29,7 +29,7 @@ Three decisions, and they are the whole design:
 
 | Decision | What it means |
 |---|---|
-| **Zero upstream changes** | The renderer loads `dsh web`'s own SPA same-origin. Only three idempotent patches are applied, all of them Electron-compatibility toggles (HMR off, native directory picker off, onboarding steps off) — no fork, no re-implementation of the UI. |
+| **Zero upstream changes** | The renderer loads `dsh web`'s own SPA same-origin. Six idempotent patches are applied: Electron-compatibility toggles (HMR off, native directory picker off, onboarding steps off) plus the Electron Node bridges for subprocess and sandbox — no fork, no re-implementation of the UI. |
 | **No CORS, no auth dance, no custom protocol, no IPC carrier** | The dsh Host starts *inside the Electron main process*, and its webserver serves both `dist/` and `/api` on one bound port. The window is a browser pointed at `http://127.0.0.1:<port>/`. |
 | **Linux is a first-class target** | `.deb` and `.rpm` ship next to the Windows installer and the macOS DMG. Most dsh desktop shells stop at Windows/macOS. |
 
@@ -55,7 +55,7 @@ The native file picker reuses dsh's standard in-app directory browser (one of th
 | Linux x64 | `.deb` · `.rpm` · ZIP | Debian/Ubuntu and Fedora/RHEL |
 | macOS arm64 | `.dmg` · ZIP | **Unsigned** — Gatekeeper needs a manual allow |
 
-**HarmonyOS editions (2in1 / tablet)** live in separate repos. [dsh-desktop-hos](https://github.com/fellow99/dsh-desktop-hos) — **Electron on HarmonyOS Edition** — shares this shell architecture and the same unmodified Web UI, with the Electron runtime swapped for the Electron-on-HarmonyOS one; there is no consumer installer yet (AppGallery track). [dsh-desktop-ark](https://github.com/fellow99/dsh-desktop-ark) — **HarmonyOS Edition** — keeps the same in-process Host but drops Electron: the system ArkWeb renders the UI while an embedded Node runtime (`ohos-node-bridge`) runs dsh; it is 0.2.2, device-verified on HarmonyOS 6.1.0.135 (API 24).
+**HarmonyOS editions (2in1 / tablet)** live in separate repos. [dsh-desktop-hos](https://github.com/fellow99/dsh-desktop-hos) — **Electron on HarmonyOS Edition** — shares this shell architecture and the same unmodified Web UI, with the Electron runtime swapped for the Electron-on-HarmonyOS one; there is no consumer installer yet (AppGallery track). [dsh-desktop-ark](https://github.com/fellow99/dsh-desktop-ark) — **HarmonyOS Edition** — keeps the same in-process Host but drops Electron: the system ArkWeb renders the UI while an embedded Node runtime (`ohos-node-bridge`) runs dsh; it is 0.3.0 (built; on-device verification pending; 0.2.1 device-verified on HarmonyOS 6.1.0.135 / API 24).
 
 Everything here is local `npm run make` output: no signing, no notarization, no auto-update. If that matters to you, build it yourself — see [Development](#development).
 

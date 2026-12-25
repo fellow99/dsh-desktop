@@ -1,0 +1,19 @@
+diff --git a/packages/host/directory-picker-auto/src/resolve.ts b/packages/host/directory-picker-auto/src/resolve.ts
+index 7a37b6f0b7..a96a4ec056 100644
+--- a/packages/host/directory-picker-auto/src/resolve.ts
++++ b/packages/host/directory-picker-auto/src/resolve.ts
+@@ -54,6 +54,14 @@ const present = (value: string | undefined): boolean => value !== undefined && v
+  * @returns the backend kind to mount.
+  */
+ export function resolveDirectoryPickerBackend(facts: DirectoryPickerHostFacts): DirectoryPickerBackendKind {
++  // Electron 桌面壳（含两种宿主架构）：原生目录对话框依赖 Electron 侧的
++  // __DSH_DIRECTORY_PICKER__ preload 桥，而桌面壳的 Host 可能跑在两种进程里——
++  // ① Electron 主进程内（'electron' in process.versions 成立）；
++  // ② 子进程真实 Node（dsh-desktop 子进程架构，以 DSH_DESKTOP_SHELL=1 标记）。
++  // 两种架构下原生 chooser worker 均不可用（spawn process.execPath 非 node / koffi
++  // 依赖 Node 内部符号 / 子进程无 preload 桥），故强制走 browse（内置目录浏览，
++  // 经 host.listDirectory）。
++  if ('electron' in process.versions || process.env.DSH_DESKTOP_SHELL === '1') return 'browse'
+   if (facts.allowsRemoteAuthorities || !isLoopbackHost(facts.bindHost)) return 'browse'
+   if (facts.ssh) return 'browse'
+   if (facts.platform === 'darwin' || facts.platform === 'win32') return 'native'

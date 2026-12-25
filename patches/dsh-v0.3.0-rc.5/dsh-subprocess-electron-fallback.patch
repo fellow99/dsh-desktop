@@ -1,0 +1,16 @@
+diff --git a/packages/subprocess/subprocess-local/src/windows-job.ts b/packages/subprocess/subprocess-local/src/windows-job.ts
+index 011250643a..3d99bb8289 100644
+--- a/packages/subprocess/subprocess-local/src/windows-job.ts
++++ b/packages/subprocess/subprocess-local/src/windows-job.ts
+@@ -53,6 +53,11 @@ type RunnerProcess = Omit<ReturnType<typeof spawn>, 'send' | 'stdio'> & {
+ }
+ 
+ function isWindowsStartCancellationError(error: SerializedRunnerError): boolean {
++  // Packaged Electron disables the RunAsNode fuse, so `process.execPath` cannot be
++  // re-invoked as the Node subprocess runner that owns the Win32 Job handle.
++  // Fall back to the plain spawn path (same as macOS / Windows terminals), which
++  // spawns system executables directly without a runner.
++  if ('electron' in process.versions) return false
+   return error.name === 'Error'
+     && error.message === 'subprocess target start was cancelled'
+     && error.code === undefined

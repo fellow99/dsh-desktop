@@ -6,14 +6,14 @@
  * 前置：dsh 与本工程同级目录（../deepseek-harness），git 仓库。
  */
 import { execSync } from 'node:child_process';
-import { existsSync, copyFileSync, readdirSync, rmSync } from 'node:fs';
+import { existsSync, copyFileSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { basename, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const desktopRoot = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const dshRoot = resolve(desktopRoot, '../deepseek-harness');
-// 补丁按 dsh 版本分目录存放；当前构建基于 dsh dsh-v0.3.0-rc.2。
-const patchDir = resolve(desktopRoot, 'patches/dsh-v0.3.0-rc.2');
+// 补丁按 dsh 版本分目录存放；当前构建基于 dsh dsh-v0.3.0-rc.5。
+const patchDir = resolve(desktopRoot, 'patches/dsh-v0.3.0-rc.5');
 const patchFiles = [
   resolve(patchDir, 'dsh-disable-hmr.patch'),
   resolve(patchDir, 'dsh-disable-native-picker.patch'),
@@ -130,6 +130,7 @@ if (existsSync(marketRoot)) {
 const launcherSrc = resolve(desktopRoot, 'scripts', 'host-launcher.mjs');
 const launcherDest = resolve(desktopRoot, 'dsh-dist', 'host-launcher.mjs');
 if (existsSync(launcherSrc)) {
+  mkdirSync(resolve(desktopRoot, 'dsh-dist'), { recursive: true });
   copyFileSync(launcherSrc, launcherDest);
   console.log('[build-dsh] 已复制 host-launcher.mjs → dsh-dist');
 } else {

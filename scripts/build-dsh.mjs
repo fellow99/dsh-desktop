@@ -56,6 +56,10 @@ if (!existsSync(dshRoot)) {
   process.exit(1);
 }
 
+// 0.4 CUA Windows 原生 helper（上游 rc.3 起 CUA 默认启用）：源码检出不生成
+//     `cua-windows/native/bin`，从官方 npm 包物化，避免装配后启动时 cua-windows 激活失败。
+run('node scripts/stage-cua-windows.mjs', desktopRoot);
+
 // 0.5 清理 vendor 残留（collect/deploy 历史错误产物，会被 tsdown 的 vendor/* glob 匹配
 //     并导致 build 报 dsh-root entry 失败）。vendor/ 下的真实包都带 package.json，
 //     缺失者即残留空壳（如 vendor/dsh-desktop、vendor/dsh-desktop-hos）。嵌套包组

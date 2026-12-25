@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/fellow99/dsh-desktop/releases/latest"><img src="https://img.shields.io/badge/release-0.2.2-4D6BFE" alt="Latest release"></a>
+  <a href="https://github.com/fellow99/dsh-desktop/releases/latest"><img src="https://img.shields.io/badge/release-0.3.0-4D6BFE" alt="Latest release"></a>
   <img src="https://img.shields.io/badge/dsh-dsh--v0.3.0--rc.5-7C5CFF" alt="dsh version">
   <img src="https://img.shields.io/badge/Electron-43-47848F" alt="Electron 43">
   <img src="https://img.shields.io/badge/Windows%20%7C%20Linux%20%7C%20macOS-4493F8" alt="Platforms">
@@ -45,7 +45,7 @@ Three decisions, and they are the whole design:
 | F11 fullscreen | ✅ |
 | Global shortcut · launch at login · multiple windows | ⏸ deferred |
 
-The native file picker reuses dsh's standard in-app directory browser (one of the three patches), so no OS dialog is involved.
+The native file picker reuses dsh's standard in-app directory browser (one of the six applied patches), so no OS dialog is involved.
 
 ## Download
 
@@ -74,7 +74,7 @@ Most dsh desktop shells are products. This one is deliberately documented like a
 - `specs/` — as-built specs: host, window, tray, notifications, lifecycle, preload, app entry, desktop profile, plugin market
 - `patches/dsh-v0.3.0-rc.5/` — the six applied patches, each with its reason
 - `AGENTS.md`, `docs/000-产品概念设计.md` — architecture and working conventions
-- `scripts/build-dsh.mjs` · `collect-dsh.mjs` · `fetch-runtime.mjs` — reproducible build, artifact collection, bundled-runtime channel
+- `scripts/build-dsh.mjs` · `collect-dsh.mjs` · `fetch-runtime.mjs` · `stage-cua-windows.mjs` — reproducible build, artifact collection, bundled-runtime channel
 
 ## How it works
 
@@ -107,10 +107,10 @@ No preload bridge, no window-control channel: the renderer uses dsh's existing `
 
 ### Build process (with patches)
 
-dsh depends on Node internal APIs (HMR, native directory dialog) that are unavailable under Electron, so three patches must be applied before building. One command does it all (idempotent — `--reverse --check` detects already-applied and skips). It also builds the sibling `../dsh-market` plugin marketplace:
+dsh depends on Node internal APIs (HMR, native directory dialog) that are unavailable under Electron, so six patches must be applied before building. One command does it all (idempotent — `--reverse --check` detects already-applied and skips). It also builds the sibling `../dsh-market` plugin marketplace:
 
 ```bash
-npm run build:dsh   # ① git apply both patches under patches/ → ② pnpm install (if node_modules missing) → ③ build:lib:host + build:lib:client + build:web → ④ build ../dsh-market (npm install if needed + npm run build)
+npm run build:dsh   # ① git apply the patches under patches/ → ② pnpm install (if node_modules missing) → ③ build:lib:host + build:lib:client + build:web → ④ build ../dsh-market (npm install if needed + npm run build)
 ```
 
 **Prerequisite — sibling source checkouts.** This project consumes both `deepseek-harness` and `dsh-market` as sibling directories (not submodules). Before building, clone them next to this project:
@@ -118,7 +118,7 @@ npm run build:dsh   # ① git apply both patches under patches/ → ② pnpm ins
 ```bash
 # dsh: pinned tag = dsh-v0.3.0-rc.5 (also set in .github/workflows; matches patches/dsh-v0.3.0-rc.5/)
 git clone --branch dsh-v0.3.0-rc.5 https://github.com/deepseek-ai/deepseek-harness.git ../deepseek-harness
-git clone --branch 4c6728e             https://github.com/dsh-market/dsh-market.git         ../dsh-market
+git clone --branch v1.88.11            https://github.com/dsh-market/dsh-market.git         ../dsh-market
 ```
 
 `collect-dsh.mjs` hard-fails if `../dsh-market` is missing (the packaged app bundles it as `dsh-dist/node_modules/dshmarket`); `build:dsh` warns and skips only the marketplace build if it is absent.

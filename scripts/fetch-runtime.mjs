@@ -198,12 +198,16 @@ async function main() {
     await download(nodeUrl, nodeArchive);
     rmSync(nodeDir, { recursive: true, force: true });
     if (kind === 'zip') {
-      run(`powershell -NoProfile -Command "Expand-Archive -Force -LiteralPath '${nodeArchive}' -DestinationPath '${runtimeRoot}'"`);
+      // 直接走 .NET ZipFile，避免 runner PowerShell 7 的 `Expand-Archive`
+      // 模块出现 `ExtractToDirectory` 重载找不到；目标目录必须先清理干净。
       const extracted = join(runtimeRoot, `node-v${NODE_VERSION}-win-${arch}`);
-      run(`powershell -NoProfile -Command "Rename-Item -LiteralPath '${extracted}' -NewName 'node'"`);
+      rmSync(extracted, { recursive: true, force: true });
+      run(`powershell -NoProfile -Command "Add-Type -AssemblyName System.IO.Compression.FileSystem; [System.IO.Compression.ZipFile]::ExtractToDirectory('${nodeArchive}', '${runtimeRoot}')"`);
+      if (!existsSync(extracted)) throw new Error(`[fetch-runtime] Node zip 解压后目录缺失: ${extracted}`);
+      renameSync(extracted, nodeDir);
     } else {
       mkdirSync(nodeDir, { recursive: true });
-      run(`tar -xf "${nodeArchive}" -C "${nodeDir}" --strip-components=1`);
+      run(`tar --force-local -xf "${nodeArchive}" -C "${nodeDir}" --strip-components=1`);
     }
     rmSync(nodeArchive, { force: true });
     if (!isValidArtifact(nodeBin)) throw new Error(`[fetch-runtime] Node 运行时校验失败: ${nodeBin}`);

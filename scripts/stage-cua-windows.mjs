@@ -8,8 +8,10 @@
  * `cua-windows` 行激活失败（warning: 1 entry did not activate）。
  *
  * 这里从 npm 官方发布包 `@deepseek-ai/dsh-cua-windows@<上游 package.json version>`
- * 解压 `native/bin/win-x64` 到上游包目录（该目录本身被上游 gitignore，不污染仓库）。
- * 幂等：helper 已存在即跳过；非 Windows 平台跳过。
+ * 校验 registry 返回的 dist.integrity 后解压 `native/bin/win-x64` 到上游包目录
+ * （该目录本身被上游 gitignore，不污染仓库）。
+ * 幂等：helper 存在且 `.staged-version` 匹配版本/架构即跳过；非 Windows 平台跳过。
+ * 说明：integrity 来自 npm registry 元数据，可防传输损坏；CI/本地构建需要可访问 npm registry。
  */
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -35,8 +37,12 @@ const version = JSON.parse(readFileSync(pkgJson, 'utf8')).version;
 const arch = process.arch === 'arm64' ? 'win-arm64' : 'win-x64';
 const helperRel = join('native', 'bin', arch, 'dsh-cua-windows.exe');
 const helperDest = join(pkgDir, helperRel);
+const stampFile = join(pkgDir, 'native', 'bin', '.staged-version');
+const stamp = `${version}/${arch}`;
+let stamped = '';
+try { stamped = readFileSync(stampFile, 'utf8').trim(); } catch { stamped = ''; }
 
-if (existsSync(helperDest) && statSync(helperDest).size > 0) {
+if (existsSync(helperDest) && statSync(helperDest).size > 0 && stamped === stamp) {
   console.log(`[stage-cua-windows] 已就绪：${helperRel}（${version}）`);
   process.exit(0);
 }
@@ -53,7 +59,7 @@ async function fetchBuffer(url, attempts = 3) {
   let lastError;
   for (let attempt = 1; attempt <= attempts; attempt++) {
     try {
-      const res = await fetch(url, { redirect: 'follow' });
+      const res = await fetch(url, { redirect: 'follow', signal: AbortSignal.timeout(120_000) });
       if (!res.ok) throw new Error(`HTTP ${res.status}: ${url}`);
       return Buffer.from(await res.arrayBuffer());
     } catch (error) {
@@ -87,12 +93,12 @@ try {
   execFileSync('tar', ['-xzf', 'pkg.tgz', '-C', '.'], { cwd: tmp, stdio: 'inherit' });
   const source = join(tmp, 'package', 'native', 'bin', arch);
   if (!existsSync(join(source, 'dsh-cua-windows.exe'))) {
-    console.error(`[stage-cua-windows] npm 包缺少 native/bin/${arch}/dsh-cua-windows.exe`);
-    process.exit(1);
+    throw new Error(`npm 包缺少 native/bin/${arch}/dsh-cua-windows.exe`);
   }
   const destDir = dirname(helperDest);
   rmSync(destDir, { recursive: true, force: true });
   cpSync(source, destDir, { recursive: true, dereference: true });
+  writeFileSync(stampFile, `${stamp}\n`);
 } finally {
   rmSync(tmp, { recursive: true, force: true });
 }

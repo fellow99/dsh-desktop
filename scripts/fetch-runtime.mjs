@@ -207,7 +207,7 @@ async function main() {
       renameSync(extracted, nodeDir);
     } else {
       mkdirSync(nodeDir, { recursive: true });
-      run(`tar --force-local -xf "${nodeArchive}" -C "${nodeDir}" --strip-components=1`);
+      run(`tar -xf "${nodeArchive}" -C "${nodeDir}" --strip-components=1`);
     }
     rmSync(nodeArchive, { force: true });
     if (!isValidArtifact(nodeBin)) throw new Error(`[fetch-runtime] Node 运行时校验失败: ${nodeBin}`);

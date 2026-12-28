@@ -55,7 +55,7 @@
 | Linux x64 | `.deb` · `.rpm` · ZIP | Debian/Ubuntu 与 Fedora/RHEL |
 | macOS arm64 | `.dmg` · ZIP | **未签名** —— 需在 Gatekeeper 里手动放行 |
 
-**鸿蒙端（2in1 / 平板）有两个 edition，各在独立仓库。**[dsh-desktop-hos](https://github.com/fellow99/dsh-desktop-hos) —— **Electron on HarmonyOS Edition**：同一套外壳架构、同一套零改动 Web UI，把 Electron 运行时换成 Electron-on-HarmonyOS；目前尚无消费级安装包（走 AppGallery 通道）。[dsh-desktop-ark](https://github.com/fellow99/dsh-desktop-ark) —— **HarmonyOS Edition**：保留同一套进程内 Host，但彻底去掉 Electron —— 由系统 ArkWeb 渲染界面、内嵌 Node 运行时（`ohos-node-bridge`）运行 dsh；当前 0.3.0（已构建；真机验证待做；0.2.1 已在 HarmonyOS 6.1.0.135 / API 24 真机验证）。
+**鸿蒙端（2in1 / 平板）有两个 edition，各在独立仓库。**[dsh-desktop-hos](https://github.com/fellow99/dsh-desktop-hos) —— **Electron on HarmonyOS Edition**：同一套外壳架构、同一套零改动 Web UI，把 Electron 运行时换成 Electron-on-HarmonyOS；目前尚无消费级安装包（走 AppGallery 通道）。[dsh-desktop-ark](https://github.com/fellow99/dsh-desktop-ark) —— **HarmonyOS Edition**：保留同一套进程内 Host，但彻底去掉 Electron —— 由系统 ArkWeb 渲染界面、内嵌 Node 运行时（`ohos-node-bridge`）运行 dsh；当前 0.4.0（已构建；0.4.0 真机验证待做；0.3.0 已在 HarmonyOS 6.1.0.135 / API 24 真机验证）。
 
 以上全部是本地 `npm run make` 的产物：不签名、不公证、不自动更新。如果你在意这几点，就自己构建——见[开发](#开发)。
 
@@ -63,7 +63,7 @@
 
 | 外壳版本 | dsh（上游 tag） | Electron | 平台 | 验证程度 |
 |---|---|---|---|---|
-| `0.4.0` | `dsh-v0.4.0-rc.1` | `43.0.0` | Windows x64 · Linux x64 · macOS arm64 | `npm run package` 已产出制品；Windows x64 功能验证通过 |
+| `0.4.0` | `dsh-v0.4.0-rc.1` | `43.0.0` | Windows x64 · Linux x64 · macOS arm64 | `npm run package` 已产出制品；0.3.0 功能验证通过，0.4.0 功能验证待做 |
 
 上游 dsh 处于 **developer preview**，会有破坏性变更。本外壳一次只钉一个 tag：升级意味着新增 `patches/<新 tag>/` 并改 `scripts/build-dsh.mjs` 里的钉点。
 
